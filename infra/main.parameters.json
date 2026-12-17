@@ -59,6 +59,9 @@
     "vonageApplicationId": {
       "value": "${VONAGE_APPLICATION_ID}"
     },
+    "plivoAuthToken": {
+      "value": "${PLIVO_AUTH_TOKEN}"
+    },
     "debugMode": {
       "value": "${DEBUG_MODE=false}"
     }
