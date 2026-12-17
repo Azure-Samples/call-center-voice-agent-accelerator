@@ -168,8 +168,10 @@ $bandwidthToken = azd env get-value BANDWIDTH_CLIENT_ID 2>$null
 if ($LASTEXITCODE -ne 0) { $bandwidthToken = "" }
 $vonageKey = azd env get-value VONAGE_API_KEY 2>$null
 if ($LASTEXITCODE -ne 0) { $vonageKey = "" }
+$plivoToken = azd env get-value PLIVO_AUTH_TOKEN 2>$null
+if ($LASTEXITCODE -ne 0) { $plivoToken = "" }
 
-if ([string]::IsNullOrWhiteSpace($twilioToken) -and [string]::IsNullOrWhiteSpace($infobipKey) -and [string]::IsNullOrWhiteSpace($genesysKey) -and [string]::IsNullOrWhiteSpace($sinchKey) -and [string]::IsNullOrWhiteSpace($bandwidthToken) -and [string]::IsNullOrWhiteSpace($vonageKey)) {
+if ([string]::IsNullOrWhiteSpace($twilioToken) -and [string]::IsNullOrWhiteSpace($infobipKey) -and [string]::IsNullOrWhiteSpace($genesysKey) -and [string]::IsNullOrWhiteSpace($sinchKey) -and [string]::IsNullOrWhiteSpace($bandwidthToken) -and [string]::IsNullOrWhiteSpace($vonageKey) -and [string]::IsNullOrWhiteSpace($plivoToken)) {
     Write-Host ""
     Write-Host "Telephony Provider Selection" -ForegroundColor Yellow
     Write-Host "----------------------------"
@@ -182,6 +184,7 @@ if ([string]::IsNullOrWhiteSpace($twilioToken) -and [string]::IsNullOrWhiteSpace
     Write-Host "  [5] Sinch (requires Application Key + Secret)"
     Write-Host "  [6] Bandwidth Programmable Voice (requires Account ID + Client ID + Secret)"
     Write-Host "  [7] Vonage (requires API Key + Secret; Application ID optional — auto-created)"
+    Write-Host "  [8] Plivo (requires Auth ID + Auth Token; Application ID optional — auto-created)"
     Write-Host ""
     $choice = Read-Host "Select provider [1]"
     if ([string]::IsNullOrWhiteSpace($choice)) { $choice = "1" }
@@ -424,6 +427,51 @@ if ([string]::IsNullOrWhiteSpace($twilioToken) -and [string]::IsNullOrWhiteSpace
             Write-Host "didn't supply one) and point its Answer/Event URLs at your container app. You then" -ForegroundColor Cyan
             Write-Host "link a voice-capable number to that application in the Vonage dashboard." -ForegroundColor Cyan
         }
+        "8" {
+            Write-Host ""
+            Write-Host "Plivo Voice (Audio Streaming)" -ForegroundColor Yellow
+            Write-Host "Find the Auth ID and Auth Token on the Plivo console home page (https://cx.plivo.com/home)."
+            Write-Host "You do not need to create an Application — one is created automatically after deploy."
+            Write-Host ""
+            $pAuthId = (Read-Host "Enter Plivo Auth ID").Trim()
+            if ($pAuthId -notmatch '^[A-Za-z0-9]+$') {
+                Write-Host "ERROR: A valid Plivo Auth ID is required (letters and digits only)." -ForegroundColor Red
+                exit 1
+            }
+            $pSecureInput = Read-Host "Enter Plivo Auth Token" -AsSecureString
+            # PtrToStringBSTR, not PtrToStringAuto: on macOS/Linux the latter reads the
+            # UTF-16 BSTR as UTF-8 and stops after the first character.
+            $pTokenPlain = [Runtime.InteropServices.Marshal]::PtrToStringBSTR([Runtime.InteropServices.Marshal]::SecureStringToBSTR($pSecureInput)).Trim()
+            if ([string]::IsNullOrWhiteSpace($pTokenPlain)) {
+                Write-Host "ERROR: Auth Token is required." -ForegroundColor Red
+                exit 1
+            }
+            # Validate credentials against the Plivo Account API (Basic auth).
+            Write-Host "Validating Plivo credentials..." -ForegroundColor Gray
+            $pAuthHeader = [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes("${pAuthId}:${pTokenPlain}"))
+            try {
+                Invoke-RestMethod -Uri "https://api.plivo.com/v1/Account/$pAuthId/" `
+                    -Headers @{ Authorization = "Basic $pAuthHeader" } -Method Get -ErrorAction Stop | Out-Null
+                Write-Host "Plivo credentials validated." -ForegroundColor Green
+            }
+            catch {
+                $status = $_.Exception.Response.StatusCode.value__
+                if ($status -eq 401) {
+                    Write-Host "ERROR: Plivo credentials are invalid (401 Unauthorized)." -ForegroundColor Red
+                    exit 1
+                }
+                Write-Host "WARNING: Could not fully validate Plivo credentials (HTTP $status); continuing." -ForegroundColor Yellow
+            }
+            $pAppId = (Read-Host "Enter Plivo Application ID (optional — press Enter and one will be created for you)").Trim()
+            azd env set PLIVO_AUTH_ID $pAuthId
+            azd env set PLIVO_AUTH_TOKEN $pTokenPlain
+            if (-not [string]::IsNullOrWhiteSpace($pAppId)) { azd env set PLIVO_APPLICATION_ID $pAppId }
+            azd env set TELEPHONY_PROVIDER plivo
+            Write-Host "Plivo configured." -ForegroundColor Green
+            Write-Host ""
+            Write-Host "After deployment, the post-deploy script will create an Application (if you didn't" -ForegroundColor Cyan
+            Write-Host "supply one), point its Answer URL at your container app and assign it to your number." -ForegroundColor Cyan
+        }
         default {
             azd env set TELEPHONY_PROVIDER acs
             Write-Host "Using Azure Communication Services (will be provisioned automatically)." -ForegroundColor Green
@@ -454,6 +502,10 @@ else {
     elseif (-not [string]::IsNullOrWhiteSpace($vonageKey)) {
         azd env set TELEPHONY_PROVIDER vonage
         Write-Host "Telephony: Vonage (credentials detected)" -ForegroundColor Green
+    }
+    elseif (-not [string]::IsNullOrWhiteSpace($plivoToken)) {
+        azd env set TELEPHONY_PROVIDER plivo
+        Write-Host "Telephony: Plivo (credentials detected)" -ForegroundColor Green
     }
     else {
         azd env set TELEPHONY_PROVIDER acs

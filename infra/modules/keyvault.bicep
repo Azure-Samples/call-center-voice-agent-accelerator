@@ -22,6 +22,8 @@ param vonageApiKey string = ''
 @secure()
 param vonageApiSecret string = ''
 @secure()
+param plivoAuthToken string = ''
+@secure()
 param webAccessToken string = ''
 
 resource keyVault 'Microsoft.KeyVault/vaults@2023-02-01' = {
@@ -125,6 +127,14 @@ resource vonageApiSecretSecret 'Microsoft.KeyVault/vaults/secrets@2023-07-01' = 
   }
 }
 
+resource plivoAuthTokenSecret 'Microsoft.KeyVault/vaults/secrets@2023-07-01' = if (!empty(plivoAuthToken)) {
+  parent: keyVault
+  name: 'PLIVO-AUTH-TOKEN'
+  properties: {
+    value: plivoAuthToken
+  }
+}
+
 resource webAccessTokenSecret 'Microsoft.KeyVault/vaults/secrets@2023-07-01' = if (!empty(webAccessToken)) {
   parent: keyVault
   name: 'WEB-ACCESS-TOKEN'
@@ -143,6 +153,7 @@ output bandwidthClientIdUri string = !empty(bandwidthClientId) ? 'https://${keyV
 output bandwidthClientSecretUri string = !empty(bandwidthClientSecret) ? 'https://${keyVault.name}${keyVaultDnsSuffix}/secrets/BANDWIDTH-CLIENT-SECRET' : ''
 output vonageApiKeyUri string = !empty(vonageApiKey) ? 'https://${keyVault.name}${keyVaultDnsSuffix}/secrets/VONAGE-API-KEY' : ''
 output vonageApiSecretUri string = !empty(vonageApiSecret) ? 'https://${keyVault.name}${keyVaultDnsSuffix}/secrets/VONAGE-API-SECRET' : ''
+output plivoAuthTokenUri string = !empty(plivoAuthToken) ? 'https://${keyVault.name}${keyVaultDnsSuffix}/secrets/PLIVO-AUTH-TOKEN' : ''
 output webAccessTokenUri string = !empty(webAccessToken) ? 'https://${keyVault.name}${keyVaultDnsSuffix}/secrets/WEB-ACCESS-TOKEN' : ''
 output keyVaultId string = keyVault.id
 output keyVaultName string = keyVault.name

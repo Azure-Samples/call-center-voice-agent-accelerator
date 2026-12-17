@@ -169,8 +169,8 @@ To change the `azd` parameters from the default values, follow the steps [here](
 
     The setup wizard will then guide you through:
     - **Model selection** — choose from 12 fully managed models across Pro, Basic, and Lite tiers (or bring your own)
-    - **Telephony provider selection** — choose ACS (default), Twilio, Infobip, Sinch, Genesys, or Bandwidth
-    - **Credential entry** — securely prompts for tokens/keys only if you picked Twilio, Infobip, Sinch, Genesys, or Bandwidth
+    - **Telephony provider selection** — choose ACS (default), Twilio, Plivo, Infobip, Sinch, Genesys, or Bandwidth
+    - **Credential entry** — securely prompts for tokens/keys only if you picked Twilio, Plivo, Infobip, Sinch, Genesys, or Bandwidth
 
     After provisioning completes, you'll see a deployment summary with your webhook endpoint(s) and next steps.
 
@@ -331,15 +331,27 @@ Inbound calls are handled via [Plivo Audio Streaming](https://www.plivo.com/docs
 - A [Plivo account](https://www.plivo.com/)
 - A phone number purchased in the [Plivo Console](https://cx.plivo.com/?utm_source=github&utm_medium=oss&utm_campaign=azure-call-center)
 
-> During `azd up`, the setup wizard prompts for your Plivo Auth Token and stores it securely in Azure Key Vault.
+> During `azd up`, the setup wizard prompts for your Plivo Auth ID and Auth Token and stores the token securely in Azure Key Vault.
 
 | Variable | Description | Where to find it |
 |----------|-------------|------------------|
-| `PLIVO_AUTH_TOKEN` | Your Plivo Auth Token, used to validate webhook signatures (`X-Plivo-Signature-V3`) | [Plivo Console](https://cx.plivo.com/?utm_source=github&utm_medium=oss&utm_campaign=azure-call-center) → Account → Keys & Credentials |
+| `PLIVO_AUTH_ID` | Your Plivo Auth ID, used by the setup and post-deploy scripts to call the Plivo API | [Plivo Console](https://cx.plivo.com/home?utm_source=github&utm_medium=oss&utm_campaign=azure-call-center) home page |
+| `PLIVO_AUTH_TOKEN` | Your Plivo Auth Token, used to validate webhook signatures (`X-Plivo-Signature-V3`) | [Plivo Console](https://cx.plivo.com/home?utm_source=github&utm_medium=oss&utm_campaign=azure-call-center) home page |
+| `PLIVO_APPLICATION_ID` | *(Optional)* Existing Plivo Application ID. Leave unset to have one created automatically. | Plivo Console → Voice → Applications |
+| `PLIVO_PHONE_NUMBER` | *(Optional)* Number to assign to the Application. Needed only to choose between several numbers without a prompt, or to move a number that another application uses. | Plivo Console → Phone Numbers |
 
 #### 2. Application / Webhook (Automatic)
 
 The Plivo Application is **configured automatically** by the post-deploy script during `azd up`. It sets the Application's Answer URL to `https://<your-container-app-url>/plivo/answer` and assigns it to your phone number.
+
+- **If `PLIVO_APPLICATION_ID` is set**, it updates that Application's Answer URL and method and leaves its other settings alone.
+- **If it is not set**, it creates an Application named `voice-agent-accelerator-<environment name>` and saves the ID to your `azd` environment, so later deploys update it.
+- **Phone number:** it assigns your unassigned voice number, and asks which one if there are several. It never takes a number from another application unless you name it:
+
+  ```shell
+  azd env set PLIVO_PHONE_NUMBER <number>
+  azd hooks run postdeploy
+  ```
 
 <details>
 <summary>Manual setup (if needed)</summary>

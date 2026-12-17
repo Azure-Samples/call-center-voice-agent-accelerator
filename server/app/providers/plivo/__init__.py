@@ -40,8 +40,11 @@ def register_plivo_routes(app, call_manager: CallManager):
         params = (
             dict(await request.form) if request.method == "POST" else dict(request.args)
         )
+        # Plivo signs the public https URL; TLS ends at the Container Apps ingress,
+        # so the app itself sees http.
+        signed_url = request.url.replace("http://", "https://", 1)
         valid = plivo_handler.validate_request(
-            request.method, request.url, params, request.headers
+            request.method, signed_url, params, request.headers
         )
         if valid is None:
             return "Service Unavailable", 503
