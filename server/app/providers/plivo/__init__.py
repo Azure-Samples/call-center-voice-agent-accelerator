@@ -80,6 +80,14 @@ def register_plivo_routes(app, call_manager: CallManager):
         cid = new_correlation_id()
         logger.info("Incoming Plivo Audio Streaming WebSocket connection")
 
+        # Plivo signs the stream URL from the XML, which is wss; TLS ends at the
+        # ingress, so the app itself sees ws. Check before opening Voice Live.
+        signed_url = websocket.url.replace("ws://", "wss://", 1)
+        if not plivo_handler.validate_request("GET", signed_url, {}, websocket.headers):
+            logger.warning("Invalid or missing Plivo WebSocket signature")
+            await websocket.close(4403, "Forbidden")
+            return
+
         handler = PlivoMediaHandler(app.config)
         handler.plivo_ws = websocket
         handler.correlation_id = cid

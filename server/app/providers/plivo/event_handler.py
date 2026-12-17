@@ -20,7 +20,7 @@ class PlivoEventHandler:
     def validate_request(
         self, method: str, url: str, params: dict, headers
     ) -> bool | None:
-        """Validate the Plivo V3 webhook signature. True/False, or None if no auth token configured."""
+        """Validate a Plivo V3 webhook or WebSocket signature. True/False, or None if no auth token configured."""
         if not self.auth_token:
             return None
         signature = headers.get("X-Plivo-Signature-V3", "")

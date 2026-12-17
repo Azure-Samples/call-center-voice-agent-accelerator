@@ -32,7 +32,7 @@ The solution includes:
   - **Web browser** — microphone/speaker via WebSocket (always available, great for testing)
   - **Azure Communication Services (ACS)** — enterprise PSTN with Call Automation (default)
   - **Twilio** — PSTN via Twilio Media Streams with webhook signature validation
-  - **Plivo** — PSTN via Plivo Audio Streaming with webhook signature validation
+  - **Plivo** — PSTN via Plivo Audio Streaming with webhook and WebSocket signature validation
   - **Infobip** — PSTN via Infobip Calls API with WebSocket audio streaming
   - **Genesys Cloud** — AudioHook (Audio Connector) for real-time call audio streaming
   - **Sinch** — PSTN via Sinch Voice connectStream (closed beta) with WebSocket audio streaming
@@ -336,7 +336,7 @@ Inbound calls are handled via [Plivo Audio Streaming](https://www.plivo.com/docs
 | Variable | Description | Where to find it |
 |----------|-------------|------------------|
 | `PLIVO_AUTH_ID` | Your Plivo Auth ID, used by the setup and post-deploy scripts to call the Plivo API | [Plivo Console](https://cx.plivo.com/home?utm_source=github&utm_medium=oss&utm_campaign=azure-call-center) home page |
-| `PLIVO_AUTH_TOKEN` | Your Plivo Auth Token, used to validate webhook signatures (`X-Plivo-Signature-V3`) | [Plivo Console](https://cx.plivo.com/home?utm_source=github&utm_medium=oss&utm_campaign=azure-call-center) home page |
+| `PLIVO_AUTH_TOKEN` | Your Plivo Auth Token, used to validate webhook and WebSocket signatures (`X-Plivo-Signature-V3`) | [Plivo Console](https://cx.plivo.com/home?utm_source=github&utm_medium=oss&utm_campaign=azure-call-center) home page |
 | `PLIVO_APPLICATION_ID` | *(Optional)* Existing Plivo Application ID. Leave unset to have one created automatically. | Plivo Console → Voice → Applications |
 | `PLIVO_PHONE_NUMBER` | *(Optional)* Number to assign to the Application. Needed only to choose between several numbers without a prompt, or to move a number that another application uses. | Plivo Console → Phone Numbers |
 
@@ -370,7 +370,7 @@ Dial your Plivo phone number. The call connects to the real-time voice agent pow
 
 **How it works:**
 1. Plivo sends a request to `/plivo/answer` — the server validates the `X-Plivo-Signature-V3` signature and returns XML with a `<Stream>` element pointing at `wss://<host>/plivo/ws` (`bidirectional="true"`, `contentType="audio/x-l16;rate=8000"`)
-2. Plivo opens a WebSocket to `/plivo/ws` and sends a `start` event — the server captures the stream metadata, then bridges audio to Azure Voice Live
+2. Plivo opens a signed WebSocket to `/plivo/ws` and sends a `start` event — the server validates the signature (unsigned connections get a 403), captures the stream metadata, then bridges audio to Azure Voice Live
 3. The AI agent hears the caller (PCM resampled 8kHz→24kHz), generates a response, and audio is streamed back as `playAudio` events (resampled 24kHz→8kHz); barge-in clears buffered playback via a `clearAudio` event
 
 ### 📞 Telephony with Infobip Client (Call Center Scenario)
