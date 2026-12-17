@@ -206,3 +206,6 @@ if ("$($selected.application)" -notlike "*/Application/$appId/") {
 Write-Host "Number $($selected.number) is assigned to the Application." -ForegroundColor Green
 Write-Host "Call $($selected.number) to talk to your voice agent!" -ForegroundColor White
 Write-Host ""
+
+# Without this, a failed lookup of an unset azd value would leave exit code 1.
+exit 0
